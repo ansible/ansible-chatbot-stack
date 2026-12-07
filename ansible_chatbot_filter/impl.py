@@ -127,8 +127,8 @@ class ToolsFilterResponsesImpl(BuiltinResponsesImpl):
             names = json.loads(list_str)
             logger.info("Filtered tool names from LLM: %s", names)
             return names
-        except Exception as exc:
-            logger.error("Failed to parse LLM response as JSON: %s", exc)
+        except Exception:
+            logger.exception("Failed to parse LLM response as JSON")
             return []
 
     def _build_filtered_tool_list(
@@ -202,6 +202,36 @@ class ToolsFilterResponsesImpl(BuiltinResponsesImpl):
                 }
             ]
 
+    async def _collect_mcp_defs(
+        self,
+        tool_dict: dict[str, Any],
+        seen: set[str],
+        tool_defs: list[dict[str, Any]],
+        tool_to_endpoint: dict[str, str],
+    ) -> None:
+        for mcp_tool in await self._get_mcp_tool_definitions(tool_dict):
+            name = mcp_tool["tool_name"]
+            if name not in seen:
+                seen.add(name)
+                tool_defs.append(mcp_tool)
+                if mcp_tool.get("endpoint"):
+                    tool_to_endpoint[name] = mcp_tool["endpoint"]
+
+    def _collect_file_search_def(
+        self, seen: set[str], tool_defs: list[dict[str, Any]]
+    ) -> None:
+        if "file_search" not in seen:
+            seen.add("file_search")
+            tool_defs.append({"tool_name": "file_search", "description": "Search the knowledge base"})
+
+    def _collect_function_def(
+        self, tool_dict: dict[str, Any], seen: set[str], tool_defs: list[dict[str, Any]]
+    ) -> None:
+        name = tool_dict.get("name", "unknown_function")
+        if name not in seen:
+            seen.add(name)
+            tool_defs.append({"tool_name": name, "description": tool_dict.get("description", "")})
+
     async def _extract_tool_definitions(
         self, tools: list[OpenAIResponseInputTool]
     ) -> tuple[list[dict[str, Any]], dict[str, str]]:
@@ -212,31 +242,22 @@ class ToolsFilterResponsesImpl(BuiltinResponsesImpl):
         for tool in tools:
             tool_dict = tool if isinstance(tool, dict) else tool.model_dump()
             tool_type = tool_dict.get("type")
-
             if tool_type == "mcp":
-                for mcp_tool in await self._get_mcp_tool_definitions(tool_dict):
-                    name = mcp_tool["tool_name"]
-                    if name not in seen:
-                        seen.add(name)
-                        tool_defs.append(mcp_tool)
-                        if mcp_tool.get("endpoint"):
-                            tool_to_endpoint[name] = mcp_tool["endpoint"]
+                await self._collect_mcp_defs(tool_dict, seen, tool_defs, tool_to_endpoint)
             elif tool_type == "file_search":
-                if "file_search" not in seen:
-                    seen.add("file_search")
-                    tool_defs.append(
-                        {"tool_name": "file_search", "description": "Search the knowledge base"}
-                    )
+                self._collect_file_search_def(seen, tool_defs)
             elif tool_type == "function":
-                name = tool_dict.get("name", "unknown_function")
-                if name not in seen:
-                    seen.add(name)
-                    tool_defs.append(
-                        {"tool_name": name, "description": tool_dict.get("description", "")}
-                    )
+                self._collect_function_def(tool_dict, seen, tool_defs)
 
         logger.info("Extracted %d unique tool definitions", len(tool_defs))
         return tool_defs, tool_to_endpoint
+
+    def _extract_names_from_item(self, item: Any) -> list[str]:
+        item_type = getattr(item, "type", None)
+        if item_type in ("function_call", "mcp_call", "mcp_approval_request"):
+            name = getattr(item, "name", None)
+            return [name] if name else []
+        return [tc.name for tc in (getattr(item, "tool_calls", None) or []) if getattr(tc, "name", None)]
 
     async def _get_previously_called_tools(self, conversation_id: str) -> set[str]:
         tool_names: set[str] = set()
@@ -246,14 +267,7 @@ class ToolsFilterResponsesImpl(BuiltinResponsesImpl):
             )
             items = getattr(items_response, "data", items_response) or []
             for item in items:
-                item_type = getattr(item, "type", None)
-                if item_type in ("function_call", "mcp_call", "mcp_approval_request"):
-                    if getattr(item, "name", None):
-                        tool_names.add(item.name)
-                elif getattr(item, "tool_calls", None):
-                    for tc in item.tool_calls:
-                        if getattr(tc, "name", None):
-                            tool_names.add(tc.name)
+                tool_names.update(self._extract_names_from_item(item))
         except Exception as exc:
             logger.warning("Failed to retrieve conversation history: %s", exc)
         return tool_names
@@ -334,8 +348,8 @@ class ToolsFilterResponsesImpl(BuiltinResponsesImpl):
             )
             llm_response = await self._inference_api.openai_chat_completion(llm_request)
             content: str = llm_response.choices[0].message.content or ""
-        except Exception as exc:
-            logger.error("LLM tool filter call failed: %s", exc)
+        except Exception:
+            logger.exception("LLM tool filter call failed")
             return tools
 
         filtered_names = list(
