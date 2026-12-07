@@ -1,12 +1,15 @@
 """
 Registration shim for inline::lightspeed_inline_agent as a responses provider.
 
-The lightspeed_stack_providers package is bundled in the base image
-(quay.io/lightspeed-core/lightspeed-stack) but its external-provider YAML is
-registered under inline/agents/ — an API that ogx 1.2.5+ no longer supports.
+ogx 1.2.5+ removed Api.agents, so the external-provider YAML registered under
+inline/agents/ can no longer be loaded. This module uses the `module:` mechanism
+to re-register the provider under Api.responses, with ToolsFilter support
+implemented directly using ogx_api (no llama_stack dependency).
 
-This module bridges the gap: ogx's `module:` mechanism imports it and calls
-get_provider_spec(), which re-registers the same provider under Api.responses.
+ogx's distribution loader imports this module at startup and calls
+get_provider_spec(). The returned InlineProviderSpec points back to THIS package
+(ansible_chatbot_filter) so ogx calls get_provider_impl() from __init__.py when
+it instantiates the provider.
 """
 
 from ogx_api import Api, InlineProviderSpec
@@ -16,8 +19,8 @@ def get_provider_spec() -> InlineProviderSpec:
     return InlineProviderSpec(
         api=Api.responses,
         provider_type="inline::lightspeed_inline_agent",
-        module="lightspeed_stack_providers.providers.inline.agents.lightspeed_inline_agent",
-        config_class="lightspeed_stack_providers.providers.inline.agents.lightspeed_inline_agent.config.LightspeedAgentsImplConfig",
+        module="ansible_chatbot_filter",
+        config_class="ansible_chatbot_filter.config.ToolsFilterImplConfig",
         api_dependencies=[
             Api.inference,
             Api.vector_io,

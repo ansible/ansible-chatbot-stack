@@ -80,13 +80,13 @@ class TestShimProviderSpec:
         from ansible_chatbot_filter.provider import get_provider_spec
 
         spec = get_provider_spec()
-        assert spec.module == "lightspeed_stack_providers.providers.inline.agents.lightspeed_inline_agent"
+        assert spec.module == "ansible_chatbot_filter"
 
     def test_spec_config_class(self):
         from ansible_chatbot_filter.provider import get_provider_spec
 
         spec = get_provider_spec()
-        assert "LightspeedAgentsImplConfig" in spec.config_class
+        assert spec.config_class == "ansible_chatbot_filter.config.ToolsFilterImplConfig"
 
     def test_spec_api_dependencies_no_removed_apis(self):
         from ogx_api import Api
