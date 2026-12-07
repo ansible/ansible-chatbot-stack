@@ -42,15 +42,15 @@ jobs:
           echo "REPO_NAME=$REPO_NAME" >> $GITHUB_ENV
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Run unit tests with coverage
-        run: uv run --frozen --group test pytest tests/test_tools_filter.py --cov=ansible_chatbot_filter --cov-report=xml:coverage.xml -q
+        run: uv run --frozen --no-build --group test pytest tests/test_tools_filter.py --cov=ansible_chatbot_filter --cov-report=xml:coverage.xml -q
 
       - name: Verify SONAR_TOKEN is set
         if: (github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request') && github.actor != 'dependabot[bot]'

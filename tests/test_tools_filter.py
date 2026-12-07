@@ -274,7 +274,8 @@ class TestExtractUserPrompt:
     def test_list_joins_content(self):
         msgs = [{"content": "first"}, {"content": "second"}]
         result = self.impl._extract_user_prompt(msgs)
-        assert "first" in result and "second" in result
+        assert "first" in result
+        assert "second" in result
 
     def test_non_string_non_list_coerced(self):
         result = self.impl._extract_user_prompt(42)
