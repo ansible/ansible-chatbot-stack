@@ -10,7 +10,7 @@ dependencies = [
     "dumb-init>=1.2.5.post1",
     "faiss-cpu==1.12",
     "fsspec>=2026.6.0", # CVE-2026-104851
-    "litellm==1.102.2", # Bumped for CVE-2026-93355
+    "litellm==1.103.10", # Bumped for CVE-2026-145672
     "mcp>=1.28.1,<2",
     "python-dotenv>=1.2.2", # Transient dep pinned to handle CVE
     "pyasn1>=0.6.5", # Bumped for CVE-2026-59886
