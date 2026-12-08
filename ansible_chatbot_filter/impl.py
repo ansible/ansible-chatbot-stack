@@ -349,16 +349,16 @@ class ToolsFilterResponsesImpl(BuiltinResponsesImpl):
             llm_response = await self._inference_api.openai_chat_completion(llm_request)
             content: str = llm_response.choices[0].message.content or ""
         except Exception:
-            logger.exception("LLM tool filter call failed")
-            return tools
+            logger.exception("LLM tool filter call failed — falling back to always_include_tools only")
+            return self._build_filtered_tool_list(tools, list(always_included), tool_to_endpoint)
 
         filtered_names = list(
             set(self._parse_llm_tool_names(content)) | always_included
         )
 
         if not filtered_names:
-            logger.warning("No tools matched filtering criteria, returning all tools")
-            return tools
+            logger.warning("No tools matched filtering criteria — falling back to always_include_tools only")
+            return self._build_filtered_tool_list(tools, list(always_included), tool_to_endpoint)
 
         result = self._build_filtered_tool_list(tools, filtered_names, tool_to_endpoint)
         logger.info(

@@ -31,5 +31,6 @@ def get_provider_spec() -> InlineProviderSpec:
             Api.files,
             Api.connectors,
         ],
+        optional_api_dependencies=[Api.skills],
         pip_packages=[],
     )

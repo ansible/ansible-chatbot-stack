@@ -111,6 +111,14 @@ class TestShimProviderSpec:
         assert Api.tool_runtime in spec.api_dependencies
         assert Api.vector_io in spec.api_dependencies
 
+    def test_spec_optional_skills_dependency(self):
+        from ogx_api import Api
+
+        from ansible_chatbot_filter.provider import get_provider_spec
+
+        spec = get_provider_spec()
+        assert Api.skills in spec.optional_api_dependencies
+
 
 @pytest.mark.parametrize("config_path", ALL_RUN_CONFIGS, ids=lambda p: os.path.basename(p))
 class TestRunConfigResponsesProvider:
@@ -445,15 +453,16 @@ class TestFilterToolsForResponse:
         assert not self.impl._inference_api.openai_chat_completion.called
         assert result == tools
 
-    async def test_llm_failure_returns_all_tools(self):
+    async def test_llm_failure_falls_back_to_always_include(self):
         tools = [_mcp_tool("http://s1"), _mcp_tool("http://s2"), _mcp_tool("http://s3")]
         self.impl._inference_api.openai_chat_completion = AsyncMock(side_effect=Exception("boom"))
         with patch.object(self.impl, "_extract_tool_definitions", return_value=(
             [{"tool_name": f"t{i}", "endpoint": f"http://s{i}"} for i in range(1, 4)],
             {},
         )):
-            result = await self.impl._filter_tools_for_response("query", tools, "model", None)
-        assert result == tools
+            with patch.object(self.impl, "_build_filtered_tool_list", return_value=[]) as mock_build:
+                await self.impl._filter_tools_for_response("query", tools, "model", None)
+        mock_build.assert_called_once_with(tools, [], {})
 
     async def test_no_tool_defs_returns_all_tools(self):
         tools = [_mcp_tool("http://s1")]
