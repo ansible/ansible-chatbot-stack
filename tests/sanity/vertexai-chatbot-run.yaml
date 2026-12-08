@@ -27,10 +27,18 @@ providers:
         namespace: vector_io::faiss
         backend: kv_rag
   responses:
-  - provider_id: builtin
-    provider_type: inline::builtin
+  - provider_id: lightspeed-agent
+    provider_type: inline::lightspeed_inline_agent
+    module: ansible_chatbot_filter
     config:
+      tools_filter:
+        enabled: true
+        always_include_tools:
+        - knowledge_search
       persistence:
+        agent_state:
+          namespace: agents_state
+          backend: kv_default
         responses:
           table_name: agents_responses
           backend: sql_default

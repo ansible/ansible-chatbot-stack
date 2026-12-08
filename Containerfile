@@ -31,6 +31,9 @@ RUN uv pip install -r requirements.txt
 # Download external providers
 COPY scripts/download_agent_yaml.sh ./
 RUN bash download_agent_yaml.sh
+
+# Install tools-filter registration shim into the venv's site-packages
+COPY ansible_chatbot_filter /app-root/.venv/lib/python3.12/site-packages/ansible_chatbot_filter
 # ======================================================
 
 # ======================================================
